@@ -4,6 +4,25 @@ All notable changes to FocusPocus are documented here.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-10-30
+
+### Changed
+
+- Organized Rust crates under `crates/engine` and `crates/setup`, shared Windows resources under `assets`, and build automation under `scripts`.
+- Removed the retired WPF engine, duplicate artwork, and obsolete local build outputs.
+- Replaced the WPF background engine with native Rust and GPU-composited Direct2D graphics, retaining the WinUI settings interface.
+- Replaced the Inno Setup pipeline with one self-contained Rust installer and a Rust uninstaller, installed per-user without administrator privileges.
+- Bundled the .NET and Windows App SDK runtimes in the installer.
+- Replaced periodic configuration/process polling with change notifications and foreground events.
+- Moved input hooks to a dedicated thread and stopped scheduling frames while effects are idle.
+- Added cross-process settings locking and field-level merging to preserve concurrent edits and unknown JSON properties.
+- Added UI Automation password-field checks with a conservative fallback.
+
+### Added
+
+- Tests for legacy settings, hotkey aliases, concurrent edits, archive traversal, upgrades, and user-file preservation during uninstall.
+- GPU smoke test and isolated installer verification script.
+
 ## [2.1.1] - 2026-08-14
 
 ### Added

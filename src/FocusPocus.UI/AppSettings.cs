@@ -4,6 +4,8 @@ namespace FocusPocus;
 
 public sealed class AppSettings
 {
+    [JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
     public bool SpotlightEnabled { get; set; }
     public bool ClicksEnabled { get; set; }
     public bool KeystrokesEnabled { get; set; }

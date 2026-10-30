@@ -1,10 +1,17 @@
 # Build output
-**/bin/
+/src/**/bin/
+/tests/**/bin/
 **/obj/
+/target/
 dist/
 publish/
 publish-*/
 tmp/
+
+# Repository exports and local backups
+repomix-output.*
+*-backup-*/
+*.bak
 
 # Local captures and diagnostics
 focuspocus-*-check.png

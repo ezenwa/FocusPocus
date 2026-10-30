@@ -1,0 +1,9 @@
+[workspace]
+members = ["crates/engine", "crates/setup"]
+default-members = ["crates/engine"]
+resolver = "2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

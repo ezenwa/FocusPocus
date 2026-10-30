@@ -1,0 +1,29 @@
+[package]
+name = "focuspocus-setup"
+version = "2.2.0"
+edition = "2021"
+license = "MIT"
+build = "build.rs"
+
+[[bin]]
+name = "focuspocus-setup"
+path = "src/main.rs"
+
+[[bin]]
+name = "focuspocus-uninstall"
+path = "src/bin/uninstall.rs"
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zip = { version = "4", default-features = false, features = ["deflate"] }
+windows = { version = "0.62", features = [
+    "Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem",
+    "Win32_System_Com", "Win32_System_Registry", "Win32_System_Threading",
+    "Win32_System_Diagnostics_ToolHelp", "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging"
+] }
+
+[build-dependencies]
+winresource = "0.1"

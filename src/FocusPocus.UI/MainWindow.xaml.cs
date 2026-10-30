@@ -18,10 +18,9 @@ namespace FocusPocus;
 
 public sealed partial class MainWindow : Window
 {
+    private static readonly string AppVersion = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "2.2.0";
     private readonly SettingsService _storage = new();
-    private readonly DispatcherTimer _syncTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private AppSettings _settings;
-    private DateTime _settingsWriteTimeUtc;
     private bool _loading = true;
     private NavigationViewItem? _currentNav;
     private AppWindow? _appWindow;
@@ -49,13 +48,11 @@ public sealed partial class MainWindow : Window
         TitleLogo.Background = new ImageBrush { ImageSource = new BitmapImage(logo), Stretch = Stretch.Uniform };
         BrandLogo.Background = new ImageBrush { ImageSource = new BitmapImage(logo), Stretch = Stretch.Uniform };
         _settings = _storage.Load();
-        _settingsWriteTimeUtc = _storage.LastWriteTimeUtc;
         ConfigureWindow();
         LoadValues();
         _currentNav = SpotNav;
-        _syncTimer.Tick += SyncExternalSettings;
-        _syncTimer.Start();
-        Closed += (_, _) => _syncTimer.Stop();
+        _storage.Changed += () => DispatcherQueue.TryEnqueue(() => SyncExternalSettings(null, EventArgs.Empty));
+        Closed += (_, _) => _storage.Dispose();
     }
 
     private void BuildInterface()
@@ -92,7 +89,7 @@ public sealed partial class MainWindow : Window
         brand.Children.Add(BrandLogo);
         var brandText = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         brandText.Children.Add(new TextBlock { Text = "FocusPocus", FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        brandText.Children.Add(new TextBlock { Text = "2.1.1", FontSize = 12, Foreground = muted });
+        brandText.Children.Add(new TextBlock { Text = AppVersion, FontSize = 12, Foreground = muted });
         brand.Children.Add(brandText);
         brandBlock.Children.Add(brand);
         BrandSlogan.Margin = new Thickness(0, 10, 0, 0);
@@ -367,11 +364,18 @@ public sealed partial class MainWindow : Window
 
     private void SyncExternalSettings(object? sender, object e)
     {
-        var writeTime = _storage.LastWriteTimeUtc;
-        if (_loading || writeTime == DateTime.MinValue || writeTime == _settingsWriteTimeUtc) return;
-        _settings = _storage.Load();
-        _settingsWriteTimeUtc = writeTime;
-        LoadValues();
+        if (_loading) return;
+        try
+        {
+            var updated = _storage.Load();
+            if (JsonSerializer.Serialize(updated) == JsonSerializer.Serialize(_settings)) return;
+            _settings = updated;
+            LoadValues();
+        }
+        catch (Exception error) when (error is IOException or JsonException)
+        {
+            // Keep the current controls when a file is temporarily unavailable or invalid.
+        }
     }
 
     private void Pull()
@@ -442,8 +446,9 @@ public sealed partial class MainWindow : Window
 
     private void Save()
     {
-        _storage.Save(_settings);
-        _settingsWriteTimeUtc = _storage.LastWriteTimeUtc;
+        var requested = JsonSerializer.Serialize(_settings);
+        _settings = _storage.Save(_settings);
+        if (requested != JsonSerializer.Serialize(_settings)) LoadValues();
     }
 
     private async Task CheckUpdatesAsync()
@@ -451,7 +456,7 @@ public sealed partial class MainWindow : Window
         try
         {
             using var client = new HttpClient();
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("FocusPocus/2.1.1");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd($"FocusPocus/{AppVersion}");
             client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
             using var response = await client.GetAsync("https://api.github.com/repos/ezenwa/FocusPocus/releases/latest");
             response.EnsureSuccessStatusCode();
@@ -459,7 +464,7 @@ public sealed partial class MainWindow : Window
             var root = document.RootElement;
             var tag = root.GetProperty("tag_name").GetString() ?? "0.0.0";
             var releaseUrl = root.GetProperty("html_url").GetString() ?? "https://github.com/ezenwa/FocusPocus/releases";
-            var updateAvailable = Version.TryParse(tag.TrimStart('v', 'V'), out var latest) && latest > new Version(2, 1, 1);
+            var updateAvailable = Version.TryParse(tag.TrimStart('v', 'V'), out var latest) && latest > new Version(AppVersion);
             if (!updateAvailable) { await ShowAlertAsync(T("UpToDate")); return; }
             var dialog = new ContentDialog { XamlRoot = RootGrid.XamlRoot, Title = $"FocusPocus {tag}", Content = T("UpdateAvailable"), PrimaryButtonText = T("OpenRelease"), CloseButtonText = T("Close"), DefaultButton = ContentDialogButton.Primary };
             if (await dialog.ShowAsync() == ContentDialogResult.Primary) await Launcher.LaunchUriAsync(new Uri(releaseUrl));
@@ -479,7 +484,7 @@ public sealed partial class MainWindow : Window
         panel.Children.Add(new Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri("ms-appx:///Assets/FocusPocus.png")), Width = 76, Height = 76, HorizontalAlignment = HorizontalAlignment.Left });
         panel.Children.Add(new TextBlock { Text = "FocusPocus", FontSize = 28, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = (Brush)Application.Current.Resources["FocusAccentBrush"] });
         panel.Children.Add(new TextBlock { Text = T("Subtitle"), Foreground = (Brush)Application.Current.Resources["MutedBrush"] });
-        panel.Children.Add(new TextBlock { Text = $"{T("Version")}: 2.1.1", Margin = new Thickness(0, 8, 0, 0) });
+        panel.Children.Add(new TextBlock { Text = $"{T("Version")}: {AppVersion}", Margin = new Thickness(0, 8, 0, 0) });
         panel.Children.Add(new TextBlock { Text = $"{T("Author")}: Joshua Ezenwa", Foreground = (Brush)Application.Current.Resources["MutedBrush"] });
         var dialog = new ContentDialog { XamlRoot = RootGrid.XamlRoot, Title = T("About"), Content = panel, PrimaryButtonText = T("CheckUpdates"), CloseButtonText = T("Close"), DefaultButton = ContentDialogButton.Close };
         if (await dialog.ShowAsync() == ContentDialogResult.Primary) await CheckUpdatesAsync();
